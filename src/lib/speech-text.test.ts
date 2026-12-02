@@ -107,6 +107,19 @@ describe('mergeTranscript — a re-emitted transcript does not repeat itself', (
     assert.equal(mergeTranscript('What time is it?', 'What time is it in Tokyo?'), 'What time is it in Tokyo?')
     assert.equal(mergeTranscript('Какая погода.', 'Какая погода в Ереване?'), 'Какая погода в Ереване?')
   })
+  test('a re-emission in a script without word spaces', () => {
+    // The whole transcript is one token there, so the word-level checks see
+    // two different words; the keys run together are compared instead.
+    assert.equal(mergeTranscript('你好', '你好世界'), '你好世界')
+    assert.equal(mergeTranscript('今日は', '今日は晴れです'), '今日は晴れです')
+    assert.equal(mergeTranscript('你好世界', '世界'), '你好世界')
+  })
+  test('a shared short word is not an overlap', () => {
+    // Fewer than four letters in common is more often a coincidence than a
+    // re-emission: "и" at the end of one and the start of the next is two
+    // different "и"s.
+    assert.equal(mergeTranscript('найди и', 'и покажи'), 'найди и и покажи')
+  })
   test('an overlap is matched without regard to case or punctuation', () => {
     // The comma rode on the overlapping word and goes with it; that is a
     // cosmetic loss the model reads straight through.
