@@ -103,7 +103,7 @@ index e2ed7ae..53ac366 100644
  # Default system.
  #   system — the browser's built-in speechSynthesis. Instant, on-device.
 diff --git a/bridge/server.mjs b/bridge/server.mjs
-index 05ec89f..6a83397 100644
+index 05ec89f..273eba3 100644
 --- a/bridge/server.mjs
 +++ b/bridge/server.mjs
 @@ -22,39 +22,14 @@ import { uiServer } from './ui.mjs'
@@ -313,9 +313,7 @@ index 05ec89f..6a83397 100644
 - * running in read-only mode and their send, share and delete tools one
 - * JARVIS_ALLOW_WRITES away.
 + * MCP policy, and why it is shaped this way.
-  *
-- * strictMcpConfig limits the session to the servers passed below. Set
-- * JARVIS_ACCOUNT_CONNECTORS=1 to let the account's connectors in as well.
++ *
 + * A short list of "servers that can change things" is the wrong default,
 + * because it is a list of what we happened to think of. Every server not on it
 + * runs unconditionally — and on a real machine that quietly includes placing a
@@ -324,7 +322,9 @@ index 05ec89f..6a83397 100644
 + * the bridge has to be the one that is sure.
 + *
 + * So the default is deny, softened in two ways so the demo stays usable:
-+ *
+  *
+- * strictMcpConfig limits the session to the servers passed below. Set
+- * JARVIS_ACCOUNT_CONNECTORS=1 to let the account's connectors in as well.
 + *   1. READ_ONLY_MCP is an explicit allowlist of servers whose whole surface is
 + *      lookups and generation — search, registries, analytics reads. Anything
 + *      there runs in read-only mode.
@@ -815,7 +815,29 @@ index 05ec89f..6a83397 100644
          }
  
          switch (msg.type) {
-@@ -1478,13 +1424,6 @@ wss.on('connection', (socket) => {
+@@ -1472,19 +1418,27 @@ wss.on('connection', (socket) => {
+             // empty text is indistinguishable from a turn that simply had
+             // nothing to say — the HUD stops spinning and JARVIS stands there
+             // silent. Say what happened instead.
+-            if (msg.subtype === 'success') {
++            //
++            // Nor is `subtype: 'success'` a success. An expired login comes
++            // back exactly so — subtype success, `is_error: true`, and the
++            // explanation in `result` — delivered as a synthetic assistant
++            // message that never streams, so nothing was spoken either. Checked
++            // only by subtype, that is a silent 'done' on every single turn,
++            // and the one failure a user cannot diagnose from the outside.
++            if (msg.subtype === 'success' && msg.is_error) {
++              console.error(
++                `[jarvis] turn failed: ${msg.terminal_reason ?? 'error'} — ${msg.result ?? ''}`,
++              )
++              sendTurn({
++                type: 'error',
++                message: msg.result || RESULT_FAILURES.default,
++              })
++            } else if (msg.subtype === 'success') {
+               sendTurn({
+                 type: 'done',
                  text: msg.result ?? '',
                  costUsd: msg.total_cost_usd ?? null,
                })
@@ -829,7 +851,7 @@ index 05ec89f..6a83397 100644
              } else {
                console.error(
                  `[jarvis] turn failed: ${msg.subtype}`,
-@@ -1495,7 +1434,6 @@ wss.on('connection', (socket) => {
+@@ -1495,7 +1449,6 @@ wss.on('connection', (socket) => {
                  message: RESULT_FAILURES[msg.subtype] ?? RESULT_FAILURES.default,
                })
              }
@@ -837,7 +859,7 @@ index 05ec89f..6a83397 100644
              // Whatever was waiting on this turn to finish can go now. This is
              // the only place a turn is genuinely over.
              finishTurn?.()
-@@ -1542,6 +1480,7 @@ wss.on('connection', (socket) => {
+@@ -1542,6 +1495,7 @@ wss.on('connection', (socket) => {
      }
  
      if (msg.type === 'ask' && typeof msg.text === 'string') {
@@ -845,7 +867,7 @@ index 05ec89f..6a83397 100644
        /**
         * Queued behind any interrupt that is still settling.
         *
-@@ -1579,9 +1518,6 @@ wss.on('connection', (socket) => {
+@@ -1579,9 +1533,6 @@ wss.on('connection', (socket) => {
      }
  
      if (msg.type === 'interrupt') {

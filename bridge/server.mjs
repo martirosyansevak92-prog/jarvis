@@ -1418,7 +1418,22 @@ wss.on('connection', (socket) => {
             // empty text is indistinguishable from a turn that simply had
             // nothing to say — the HUD stops spinning and JARVIS stands there
             // silent. Say what happened instead.
-            if (msg.subtype === 'success') {
+            //
+            // Nor is `subtype: 'success'` a success. An expired login comes
+            // back exactly so — subtype success, `is_error: true`, and the
+            // explanation in `result` — delivered as a synthetic assistant
+            // message that never streams, so nothing was spoken either. Checked
+            // only by subtype, that is a silent 'done' on every single turn,
+            // and the one failure a user cannot diagnose from the outside.
+            if (msg.subtype === 'success' && msg.is_error) {
+              console.error(
+                `[jarvis] turn failed: ${msg.terminal_reason ?? 'error'} — ${msg.result ?? ''}`,
+              )
+              sendTurn({
+                type: 'error',
+                message: msg.result || RESULT_FAILURES.default,
+              })
+            } else if (msg.subtype === 'success') {
               sendTurn({
                 type: 'done',
                 text: msg.result ?? '',
