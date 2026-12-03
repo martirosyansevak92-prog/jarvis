@@ -59,7 +59,7 @@ fi
 
 : > "$LOG"
 tmux new-session -d -s "$SESSION" -c "$DIR" \
-  "JARVIS_BRIDGE_PORT=$BRIDGE_PORT npm start$ARGS 2>&1 | tee -a '$LOG'"
+  "MCP_CONNECTION_NONBLOCKING=0 MCP_CONNECT_TIMEOUT_MS=30000 JARVIS_BRIDGE_PORT=$BRIDGE_PORT npm start$ARGS 2>&1 | tee -a '$LOG'"
 sleep 8
 
 if ! tmux has-session -t "$SESSION" 2>/dev/null; then

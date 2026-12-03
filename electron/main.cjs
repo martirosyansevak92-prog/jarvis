@@ -186,6 +186,13 @@ function startBridge(origin) {
     // and they asked for it.
     JARVIS_ALLOW_WRITES: '1',
     JARVIS_ALLOWED_ORIGINS: [origin, origin.replace('localhost', '127.0.0.1')].join(','),
+    // The claude.ai account connectors — mail, calendar, drive — are fetched
+    // when the session starts, and the CLI this SDK bundles gives up on them
+    // for the whole session if that fetch does not finish inside its default
+    // timeout. It often does not. Wait for them instead, and wait longer: a
+    // few seconds at startup against an assistant that cannot read your mail.
+    MCP_CONNECTION_NONBLOCKING: '0',
+    MCP_CONNECT_TIMEOUT_MS: '30000',
   }
 
   bridge = spawn(process.execPath, [BRIDGE], { env, cwd: ROOT })
